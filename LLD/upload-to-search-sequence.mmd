@@ -1,0 +1,53 @@
+sequenceDiagram
+  autonumber
+  actor U as Accountant
+  participant API as FastAPI
+  participant ACC as AccessService
+  participant ST as Object storage
+  participant PG as PostgreSQL+pgvector
+  participant R as Redis
+  participant W as Celery worker
+  participant OCR as OpenCV+Tesseract
+  participant EMB as Sentence-Transformers
+
+  U->>API: POST /api/clients/{cid}/documents/upload (JWT)
+  API->>ACC: require_client_access(user, cid, upload)
+  ACC-->>API: ok (else 403/404)
+  API->>API: validate type/size/pages, sha256
+  API->>PG: SELECT doc WHERE client_id=cid AND sha256
+  alt duplicate bytes
+    API-->>U: 200 {duplicate_of, no new job}
+  else new
+    API->>ST: put firm/client/sha256
+    API->>PG: INSERT document(QUEUED) + job (one txn)
+    API->>R: enqueue extract(document_id)
+    API-->>U: 202 {document_id, job_id, QUEUED}
+  end
+  R->>W: deliver task
+  W->>PG: extraction_status=PROCESSING (lease)
+  W->>ST: get original
+  loop each page
+    W->>W: native text? (PyMuPDF words+bbox)
+    opt scanned / low text
+      W->>OCR: preprocess, deskew, tesseract (boxes+conf)
+      OCR-->>W: words, confidence
+    end
+  end
+  W->>PG: txn: replace pages, fields, line items, warnings; extraction_status=READY
+  W->>R: enqueue index(document_id)
+  W->>W: chunk by clause/section, keep page+bbox
+  W->>EMB: embed chunks
+  EMB-->>W: vectors
+  W->>PG: txn: replace chunks+embeddings; indexing_status=READY; index_version++
+  Note over PG: Document becomes searchable only at this commit
+  U->>API: POST /api/chat (question, cid, doc filter)
+  API->>ACC: require_client_access
+  API->>R: GET cache key(firm,client,index_version,model,filter,query)
+  alt HIT
+    R-->>API: evidence set
+  else MISS
+    API->>PG: hybrid search READY chunks of cid
+    API->>R: SETEX evidence set
+  end
+  API->>API: validate citations ⊆ retrieved evidence
+  API-->>U: answer + citations + cache=HIT|MISS

@@ -1,0 +1,85 @@
+name: practicedesk
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://practicedesk:practicedesk@db:5432/practicedesk
+  REDIS_URL: redis://redis:6379/0
+  STORAGE_BACKEND: local
+  STORAGE_DIR: /data/storage
+  JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-use-a-long-random-string}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+  ENABLE_FAULT_INJECTION: ${ENABLE_FAULT_INJECTION:-true}
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: practicedesk
+      POSTGRES_PASSWORD: practicedesk
+      POSTGRES_DB: practicedesk
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U practicedesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7-alpine
+    # Cache entries all carry a TTL; volatile-lru evicts only those and never touches broker keys.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports: ["6379:6379"]
+
+  api:
+    build: ./backend
+    image: practicedesk-backend:dev
+    environment: *backend-env
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - ./backend:/app
+      - storage:/data/storage
+      - ./fixtures:/fixtures:ro
+      - ./evaluation:/evaluation
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    image: practicedesk-backend:dev
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-B", "-l", "INFO", "-c", "2",
+              "-Q", "extract_native,extract_ocr,index"]
+    environment: *backend-env
+    depends_on:
+      api: {condition: service_healthy}
+    volumes:
+      - ./backend:/app
+      - storage:/data/storage
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports: ["8080:80"]
+    depends_on: [api]
+    profiles: ["full"]
+
+volumes:
+  pgdata:
+  redisdata:
+  storage:

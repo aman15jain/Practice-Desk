@@ -1,0 +1,43 @@
+flowchart LR
+  subgraph Browser
+    UI[React SPA<br/>active firm + client in header]
+  end
+
+  subgraph API["FastAPI (stateless, scales horizontally)"]
+    AUTH[JWT auth]
+    ACC[AccessService<br/>firm + client check on EVERY route]
+    UP[Upload API<br/>validate, sha256, store, enqueue]
+    CHAT[Search / Chat API]
+  end
+
+  subgraph Tenant["Tenant boundary: firm_id / client_id on every row (composite FKs + app-layer checks)"]
+    PG[(PostgreSQL + pgvector<br/>docs, jobs, pages, fields,<br/>chunks, embeddings, chats)]
+    OBJ[(Object storage<br/>firm/client/sha256)]
+  end
+
+  R[(Redis<br/>broker + query cache +<br/>per-firm OCR semaphore)]
+
+  subgraph Workers["Celery workers"]
+    Q1[queue: extract_native]
+    Q2[queue: extract_ocr<br/>per-firm cap]
+    Q3[queue: index]
+    SW[Sweeper: re-queue stale PROCESSING]
+  end
+
+  GEM[[Gemini API<br/>answer generation only]]
+  EMB[[Sentence-Transformers<br/>local CPU]]
+
+  UI -->|Bearer JWT| AUTH --> ACC
+  ACC --> UP --> OBJ
+  UP --> PG
+  UP -->|enqueue ids only| R
+  R --> Q1 & Q2 --> Q3
+  Q1 & Q2 -->|pages, fields, warnings| PG
+  Q3 --> EMB --> PG
+  Q3 -->|flip READY + bump index_version| PG
+  SW --> PG
+  UI --> CHAT --> ACC
+  CHAT -->|key has firm, client, index_version, model| R
+  CHAT -->|READY chunks only| PG
+  CHAT -->|evidence blocks as data| GEM
+  OBJ -. authorised download via API .-> UI

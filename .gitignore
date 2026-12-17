@@ -1,0 +1,27 @@
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+
+uploads/
+*.log
+.DS_Store
+
+# generated
+celerybeat-schedule*
+*.tsbuildinfo
+test-results/
+playwright-report/
+.pytest_cache/
+coverage/
+
+# assignment materials: redistribution not explicitly permitted
+UBI_SDE_Practice_Desk_Assignment.pdf
+UBI_SDE_Dense_Demo_Fixtures_Candidate.zip
+fixtures/
+dist/
