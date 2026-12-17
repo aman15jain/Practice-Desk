@@ -6,7 +6,7 @@ Legend: ✅ done and verified · 🟡 done with a stated caveat · ⛔ not done 
 | Requirement | Status | Evidence / note |
 |---|---|---|
 | Working deployed application URL | ⛔ | Not deployed: no hosting credentials. `render.yaml` + `DEPLOYMENT.md` prepared. **No URL exists; do not invent one.** |
-| Public GitHub repository readiness | 🟡 | `.gitignore` excludes `.env`, `node_modules`, caches; **no git add/commit/push was run** (instruction). User must create the repo, commit, push |
+| Public GitHub repository | ✅ | https://github.com/aman15jain/Practice-Desk (public, owner aman15jain, branch `main`). Initial commit `5938caf90429044dbcdb813f125ac7e5ee042d07`. Remote verified anonymously. Assignment PDF/fixtures excluded from the repo; place fixtures in `fixtures/` to run seed/tests |
 | Full source code | ✅ | `backend/`, `frontend/` |
 | Dependency and setup instructions | ✅ | `README.md` §7–16, `backend/requirements.txt`, `frontend/package.json` + lockfile |
 | Configuration example without secrets | ✅ | `.env.example` (placeholders only). Secret scan: see below |
@@ -39,6 +39,5 @@ Legend: ✅ done and verified · 🟡 done with a stated caveat · ⛔ not done 
 | Docker/Compose | ✅ | `docker compose config` valid; images build; stack run |
 | Render configuration | 🟡 | written, **unverified on Render** |
 
-## Pre-push actions for the user
-1. `git status` review; confirm `.env` is not listed. 2. Optional secret scan (e.g. `gitleaks detect`). 3. Create the public repo, `git add`, `git commit`, `git push`.
-4. Record the commit SHA. 5. Set `GEMINI_API_KEY` locally and re-run `make eval` to verify E09 with a real model. 6. Deploy (DEPLOYMENT.md) and fill the placeholders in `SUBMISSION_SUMMARY.md`.
+## Remaining actions for the user
+1. Optional secret scan (e.g. `gitleaks detect`). 2. Set `GEMINI_API_KEY` locally and re-run `make eval` to verify E09 with a real model. 3. Deploy (DEPLOYMENT.md) and fill the deployed-URL placeholder in `SUBMISSION_SUMMARY.md`.

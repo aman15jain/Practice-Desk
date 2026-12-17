@@ -2,8 +2,8 @@
 
 | Item | Value |
 |---|---|
-| Repository URL | `<TO BE FILLED: public GitHub URL>` |
-| Commit SHA | `<TO BE FILLED after your commit/push>` |
+| Repository URL | https://github.com/aman15jain/Practice-Desk |
+| Commit SHA | `5938caf90429044dbcdb813f125ac7e5ee042d07` (initial commit; the head also contains a follow-up commit that only records this URL/SHA) |
 | Deployed URL | `<NOT DEPLOYED: no hosting credentials were available>` |
 | Demo credentials (deployed) | `<none: no deployment>` |
 | Local demo credentials | `owner.a@demo.example.com` / `DemoPass#2026` (local seed only; others in README §19) |
