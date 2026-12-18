@@ -4,6 +4,13 @@ import { useAuth } from "../context/Auth";
 import { errMsg } from "../services/api";
 import { Button, Card, ErrorBox, Input, Label } from "../components/ui";
 
+/** Accepts either the bare token or the whole invitation link (…/register?invite=TOKEN) and returns just the token. */
+export function extractInviteToken(raw: string): string {
+  const v = raw.trim();
+  const m = v.match(/[?&]invite=([^&#\s]+)/);
+  return m ? decodeURIComponent(m[1]) : v;
+}
+
 export default function RegisterPage() {
   const { register } = useAuth();
   const nav = useNavigate();
@@ -16,7 +23,7 @@ export default function RegisterPage() {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
       await register({ full_name: f.full_name, email: f.email, password: f.password,
-        ...(mode === "firm" ? { firm_name: f.firm_name } : { invite_token: f.invite_token }) });
+        ...(mode === "firm" ? { firm_name: f.firm_name } : { invite_token: extractInviteToken(f.invite_token) }) });
       nav("/");
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   };
@@ -34,7 +41,7 @@ export default function RegisterPage() {
           <div><Label>Password (min 10 characters)</Label><Input type="password" aria-label="Password" minLength={10} value={f.password} onChange={set("password")} required /></div>
           {mode === "firm"
             ? <div><Label>Firm name</Label><Input aria-label="Firm name" value={f.firm_name} onChange={set("firm_name")} required /></div>
-            : <div><Label>Invitation token</Label><Input aria-label="Invitation token" value={f.invite_token} onChange={set("invite_token")} required /></div>}
+            : <div><Label>Invitation token</Label><Input aria-label="Invitation token" value={f.invite_token} onChange={(e) => setF({ ...f, invite_token: extractInviteToken(e.target.value) })} placeholder="Paste the invitation link or token" required /></div>}
           {err && <ErrorBox message={err} />}
           <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating…" : "Create account"}</Button>
         </form>
