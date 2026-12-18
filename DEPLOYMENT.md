@@ -71,3 +71,5 @@ Verified deployment: Ubuntu 24.04, c7i-flex.large (2 vCPU, 4 GiB), 30 GiB gp3, 2
    `docker compose -f docker-compose.ec2.yml exec api python -m scripts.remote_smoke --api http://web --fixture <pdf>`.
 
 Limits: plain HTTP (add a domain + TLS terminator for HTTPS); registration is open; one host, no autoscaling.
+
+Operations notes (EC2): redeploy with `git pull && docker compose -f docker-compose.ec2.yml up -d --build` (config-only change about 10 s; code change 1 to 2 min; new Python dependencies 5 to 10 min). SSH is restricted to the operator's current IP in the security group, so update that rule when the IP changes. `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `LLM_ATTEMPTS_PER_MODEL` and `LLM_TOTAL_BUDGET_SECONDS` can be set in the server `.env`.
