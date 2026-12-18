@@ -4,7 +4,7 @@
 |---|---|
 | Repository URL | https://github.com/aman15jain/Practice-Desk |
 | Commit SHA | `5938caf90429044dbcdb813f125ac7e5ee042d07` (initial commit; the head also contains a follow-up commit that only records this URL/SHA) |
-| Deployed URL | `<NOT DEPLOYED: no hosting credentials were available>` |
+| Deployed URL | http://13.210.190.46 (Amazon EC2, ap-southeast-2; plain HTTP, no domain/TLS; API health: http://13.210.190.46/api/health) |
 | Demo credentials (deployed) | `<none: no deployment>` |
 | Local demo credentials | `owner.a@demo.example.com` / `DemoPass#2026` (local seed only; others in README §19) |
 

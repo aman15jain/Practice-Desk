@@ -5,7 +5,7 @@ Legend: ✅ done and verified · 🟡 done with a stated caveat · ⛔ not done 
 ## Assignment-mandated deliverables
 | Requirement | Status | Evidence / note |
 |---|---|---|
-| Working deployed application URL | ⛔ | Not deployed: no hosting credentials. `render.yaml` + `DEPLOYMENT.md` prepared. **No URL exists; do not invent one.** |
+| Working deployed application URL | ✅ | http://13.210.190.46 (Amazon EC2 c7i-flex.large, Ubuntu 24.04, Docker Compose: nginx+SPA, api, Celery worker, Redis; Supabase Postgres + Storage). Verified 2026-12-18: `/api/health` ok, frontend 200, `scripts.remote_smoke` PASS through nginx. HTTP only (no TLS); not load- or multi-network-tested |
 | Public GitHub repository | ✅ | https://github.com/aman15jain/Practice-Desk (public, owner aman15jain, branch `main`). Initial commit `5938caf90429044dbcdb813f125ac7e5ee042d07`. Remote verified anonymously. Assignment PDF/fixtures excluded from the repo; place fixtures in `fixtures/` to run seed/tests |
 | Full source code | ✅ | `backend/`, `frontend/` |
 | Dependency and setup instructions | ✅ | `README.md` §7–16, `backend/requirements.txt`, `frontend/package.json` + lockfile |

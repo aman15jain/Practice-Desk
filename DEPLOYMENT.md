@@ -58,3 +58,16 @@ docker compose -p pdsupabase -f docker-compose.yml -f docker-compose.supabase.ym
 docker compose -p pdsupabase -f docker-compose.yml -f docker-compose.supabase.yml exec api python -m scripts.remote_smoke
 ```
 (export the variables from `.env` into your shell first; never paste them on the command line.)
+
+
+## Alternative: single Amazon EC2 host (what the author actually deployed)
+
+Verified deployment: Ubuntu 24.04, c7i-flex.large (2 vCPU, 4 GiB), 30 GiB gp3, 2 GiB swap, Elastic IP. Security group: 80/443 open, 22 limited to the operator's IP.
+
+1. Install Docker (`curl -fsSL https://get.docker.com | sudo sh`), then `git clone` this repository.
+2. Copy a production `.env` to the server over `scp` (never via Git). It holds `DATABASE_URL` (Supabase Session Pooler), `S3_*` (Supabase Storage), `GEMINI_API_KEY`, `JWT_SECRET` (32+ chars), and `PUBLIC_URL=http://<elastic-ip>` (used as CORS origin).
+3. `docker compose -f docker-compose.ec2.yml up -d --build` starts `web` (nginx serving the SPA and proxying `/api/` to the API), `api`, `worker` (Celery + beat) and `redis`. The compose file forces `ENV=production`, `STORAGE_BACKEND=s3` and fault injection off.
+4. Verify: `curl http://<ip>/api/health`; self-cleaning end-to-end test:
+   `docker compose -f docker-compose.ec2.yml exec api python -m scripts.remote_smoke --api http://web --fixture <pdf>`.
+
+Limits: plain HTTP (add a domain + TLS terminator for HTTPS); registration is open; one host, no autoscaling.

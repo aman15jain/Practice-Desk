@@ -118,13 +118,14 @@ Never seed demo users on a public deployment without changing `SEED_DEMO_PASSWOR
 
 ## 20. Deployment instructions
 `DEPLOYMENT.md` and `render.yaml`. Summary: Render Postgres (pgvector) + Key Value (Redis) + API web service + worker + static site, with
-S3-compatible object storage (Render disks are ephemeral). **Not deployed by the author**; the free tier's 512 MB RAM is too small for
-the worker (torch + OCR), so paid instances are assumed in `render.yaml`.
+S3-compatible object storage (Render disks are ephemeral). The author's verified deployment is a single Amazon EC2 host (`docker-compose.ec2.yml`, live at http://13.210.190.46, HTTP only; see
+`DEPLOYMENT.md`). The Render blueprint was never run; the free tier's 512 MB RAM is too small for the worker (torch + OCR), so paid
+instances are assumed in `render.yaml`.
 
 ## 21. Known limitations
-Real Gemini output untested · no handwriting recognition (flagged, not transcribed) · OCR can misread identifiers (flagged for review) ·
+no handwriting recognition (flagged, not transcribed) · OCR can misread identifiers (flagged for review) ·
 no Postgres RLS, rate limiting, token revocation, MFA or password reset · no reranker · rules tuned on the supplied fixture families ·
-not deployed · BM25 computed in-process (fine to ~10⁴ chunks/workspace). Details: `evaluation/implementation-notes.md`.
+HTTP only on EC2 (no TLS) · BM25 computed in-process (fine to ~10⁴ chunks/workspace). Details: `evaluation/implementation-notes.md`.
 
 ## 22. Security considerations
 See `HLD/security-and-tenancy.md`: 404/403 policy, composite FKs, central authorization, magic-byte validation, hashed invitation
