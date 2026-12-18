@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = Field(default=None)
     gemini_model: str = "gemini-3.5-flash-lite"
     llm_timeout_seconds: int = 45
+    # Used when the primary model keeps failing (503 overload, 404 not available to this key, ...). Empty/same as primary = none.
+    gemini_fallback_model: str | None = "gemini-3.1-flash-lite"
+    llm_attempts_per_model: int = 2
+    llm_total_budget_seconds: int = 60
 
     seed_demo_password: str = "DemoPass#2026"
 
