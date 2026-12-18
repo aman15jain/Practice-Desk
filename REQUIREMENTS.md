@@ -40,10 +40,10 @@ Test IDs are planned names (`T-xxx`). Implementation modules are in `backend/app
 | R-A1 | Sign up / login / JWT; signup never grants access to other firms (p1) | api/auth, core/security | T-AUTH-01..04 | ☑ |
 | R-A2 | Firm = tenant; solo practice allowed (p1) | models Firm/FirmMembership | T-TEN-01 | ☑ |
 | R-A3 | Owner/admin create clients and assign accountants; accountants switch among assigned; client users confined to own workspace (p1) | services/access, api/clients | T-TEN-02..05 | ☑ |
-| R-A4 | Server-side enforcement on files, status, extraction, chat history, search, exports, citation links (p1) | one `AccessService` used by every route; tenant-scoped repositories; Postgres RLS as defence-in-depth | T-ISO-01..08 | ◐ RLS not implemented; app-layer + composite FKs verified |
+| R-A4 | Server-side enforcement on files, status, extraction, chat history, search, exports, citation links (p1) | one `AccessService` used by every route; tenant-scoped repositories; Postgres RLS as defence-in-depth | T-ISO-01..08 | ◐ RLS not implemented; app-layer + composite FKs verified locally, and the denial matrix was also run on production (2026-12-19) |
 | R-A5 | Switching client must not reuse chat context (p1) | chat sessions bound to client_id; frontend resets state on switch | T-ISO-09, FE-02 | ☑ |
 | R-A6 | Active firm + client visible in UI (p1) | layouts/AppShell | FE-02 | ☑ |
-| R-A7 | ≤50 PDFs/workspace, batches, PNG/JPEG; documented limits, clear rejection (p1, p2) | services/upload, config | T-UP-01..05 | ☑ |
+| R-A7 | ≤50 PDFs/workspace, batches, PNG/JPEG; documented limits, clear rejection (p1, p2) | services/upload, config | T-UP-01..05 | ◐ cap, batch limit (20 files per request) and rejections are unit-tested with lowered limits; a full 50-PDF workspace was never loaded |
 | R-A8 | Upload, job status, inspect extraction, search, view cited evidence UI (p3) | frontend pages | FE-01..06 | ☑ |
 
 ### B. Extraction (20%)
@@ -51,7 +51,7 @@ Test IDs are planned names (`T-xxx`). Implementation modules are in `backend/app
 |---|---|---|---|---|
 | R-B1 | PDF/PNG/JPEG incl. 24-page doc; reject unsupported/oversized/unreadable | extraction/router | T-EX-01, T-UP-03 | ☑ |
 | R-B2 | Page-by-page transcription in reading order; keep column order and header/row/total relations | extraction/native, extraction/tables | T-EX-02..03 | ☑ |
-| R-B3 | OCR legible text on scanned and mixed pages; flag ambiguous/illegible, never guess | ocr/ (OpenCV preprocess + Tesseract, per-word confidence) | T-OCR-01..03 | ☑ (handwriting flagged, not transcribed) |
+| R-B3 | OCR legible text on scanned and mixed pages; flag ambiguous/illegible, never guess | ocr/ (OpenCV preprocess + Tesseract, per-word confidence) | T-OCR-01..03 | ◐ scanned and mixed pages are read; handwritten annotations are detected and flagged for review but not transcribed |
 | R-B4 | Invoice: vendor, number, date, currency, line items (desc/qty/unit/amount), total; null ≠ 0; report total mismatch, never auto-correct | extraction/invoice, Pydantic schemas | T-INV-01..05 | ☑ |
 | R-B5 | Every field/row/flag → doc ID, 1-based page, bbox or text anchor | extracted_fields.provenance | T-PROV-01 | ☑ |
 | R-B6 | Transcription, structured data, warnings inspectable; JSON export | GET /api/documents/{id}/extraction, inspector UI | T-PROV-02, FE-05 | ☑ |
@@ -65,22 +65,22 @@ Test IDs are planned names (`T-xxx`). Implementation modules are in `backend/app
 | R-C3 | Same bytes in the same workspace → no duplicate; same filename, different bytes → new doc | UNIQUE(client_id, sha256); filename not a key | T-DUP-01..03 | ☑ |
 | R-C4 | Idempotent retry; no duplicate output | delete-then-insert of derived rows in one txn, unique (document_id, chunk_index) | T-RETRY-01 | ☑ |
 | R-C5 | Bad file does not block others; demonstrate transient failure → safe retry | Celery per-job isolation; injectable fault | T-REC-01..02 | ☑ |
-| R-C6 | Document persistence, retry limits, restart survival; no infinite retry | LLD/job-processing.md; `max_retries`, `acks_late` | T-REC-03 | ☑ |
-| R-C7 | HLD: assumptions, backlog and query signals, OCR fairness, slow-dependency behaviour, cost trade-offs | HLD/scalability.md | doc review | ☑ |
+| R-C6 | Document persistence, retry limits, restart survival; no infinite retry | LLD/job-processing.md; `max_retries`, `acks_late` | T-REC-03 | ☑ locally; restart/crash behaviour was not tested on the EC2 host |
+| R-C7 | HLD: assumptions, backlog and query signals, OCR fairness, slow-dependency behaviour, cost trade-offs | HLD/scalability.md | doc review | ◐ assumptions, signals, OCR fairness, dependency behaviour, cost and a capacity table of configured limits are present; no load test, so no measured capacity claims |
 
 ### D. Retrieval, citations (15%)
 | ID | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|
 | R-D1 | Ranked evidence from READY docs in selected client only; one doc or all | retrieval/hybrid | T-RAG-01..02 | ☑ |
-| R-D2 | Separate bill-to / seller / manufacturer / GST registrant; say so if unestablished | structured party roles + prompt contract | T-RAG-05 | ◐ prompt + role-separated evidence verified with a fake LLM; real Gemini untested |
+| R-D2 | Separate bill-to / seller / manufacturer / GST registrant; say so if unestablished | structured party roles + prompt contract | T-RAG-05 | ◐ prompt + role-separated evidence verified with a fake LLM; on production the Meridian search returns the supplier bill and the manufacturer registration as separate evidence; a real-Gemini role-separated answer for it was not run |
 | R-D3 | Find the mid-agreement clause; clause-level match plus surrounding context; not the whole doc | clause chunker + parent-section expansion | T-RAG-03 | ☑ |
 | R-D4 | "Not found in the indexed documents" when unsupported | score threshold + LLM abstention | T-RAG-04 | ☑ |
-| R-D5 | Conflicts/amendments shown with citations and why it matters | conflict-aware context assembly | T-RAG-06 | ◐ retrieval surfaces both clauses (E06); LLM conflict wording untested with real Gemini |
+| R-D5 | Conflicts/amendments shown with citations and why it matters | conflict-aware context assembly | T-RAG-06 | ◐ retrieval surfaces both clauses (E06; also on production for the Cedar claim-deadline query); the model's conflict explanation was not run in the live UI |
 | R-D6 | One reusable work item; HIT vs MISS visible; scoped key, size/TTL, invalidation on index/filter/model change; never stale | Redis cache, key includes firm, client, index_version, model, filter | T-CACHE-01..04 | ☑ |
 | R-D7 | Open original evidence from a citation | PDF viewer, page jump, highlight | FE-06 | ☑ |
 
 ### E. Deliverables (20%)
-Live demo URL (⛔ not deployed: no credentials), public repo with README, `.env.example`, API contract, test instructions, `HLD/` with system diagram showing firm/client boundaries, `LLD/` with API contracts, data model, access checks, job states, retry/dedup rules, citation mapping, sequence diagram, evaluation (≥6 checks incl. repeat-query reuse and one limitation), implementation note, and disclosure of AI tools/APIs used.
+Live demo URL (☑ http://13.210.190.46, Amazon EC2, plain HTTP, verified 2026-12-18/19), public repo with README, `.env.example`, API contract, test instructions, `HLD/` with system diagram showing firm/client boundaries, `LLD/` with API contracts, data model, access checks, job states, retry/dedup rules, citation mapping, sequence diagram, evaluation (≥6 checks incl. repeat-query reuse and one limitation), implementation note, and disclosure of AI tools/APIs used.
 
 ### F. Five demo scenarios (PDF p3)
 | # | Scenario | Planned reproducible via |
@@ -104,7 +104,9 @@ Live demo URL (⛔ not deployed: no credentials), public repo with README, `.env
 | Scope is very large | Incomplete delivery | Phased, with `PHASE_PROGRESS.md`; core vertical slice first |
 | Prompt injection via documents | Data exfiltration/answer corruption | Documents passed as delimited data, no tools for the LLM, citations validated against retrieved set |
 
-## 4. Open decisions needing the user (blocking Phase 1)
+## 4. Open decisions needing the user (blocking Phase 1) (historical, all resolved)
+These were the planning-time questions. They were resolved during the build: Docker Desktop and Tesseract (in the Docker image) are in use, and the user supplied a Gemini key.
+
 1. Local runtime: install Docker Desktop, or install Postgres (+pgvector) and Redis natively? (Neither exists now.)
 2. Tesseract: OK to install it (e.g. via `choco`)?
 3. Gemini API key: supply a fresh `GEMINI_API_KEY` for this project (I will not reuse one from another project).

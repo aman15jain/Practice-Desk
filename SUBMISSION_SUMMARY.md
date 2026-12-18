@@ -16,14 +16,20 @@ indexing + hybrid retrieval, cited chat + cache, React UI, evaluation harness, f
 - Deployment is a single EC2 host over plain HTTP (no TLS/domain); Render blueprint (`render.yaml`) was never run.
 - Gemini availability is outside our control: the call retries transient errors and falls back to a second model, but if both are overloaded the answer degrades to retrieved evidence only (`llm_status=unavailable`).
 - Not load-tested; not tested from multiple networks; Sydney host to Frankfurt (Supabase) adds latency (document viewer takes several seconds).
-- Handwriting transcription; Postgres RLS; reranking; rate limiting; token revocation.
+- Handwritten annotations are detected and flagged but not fully transcribed; no Postgres RLS, reranking, rate limiting or token revocation.
+- HTTPS is not configured.
+- The 50-PDF-per-workspace limit was only tested with a lowered cap.
+- The Cedar claim-deadline conflict explanation was not run in the live UI, and the three Gemini scenario questions were not all run on production.
+- Production restart/crash behaviour was not tested; a fresh-clone setup and Playwright e2e were not run in the final audit.
 
-## Test results (executed locally on the Docker stack; see `evaluation/evaluation-results.md`)
+## Test results (local Docker stack unless marked production; see `evaluation/evaluation-results.md`)
 | Suite | Result |
 |---|---|
-| Backend pytest | 100 passed, 1 skipped at the last full run; 6 LLM retry/fallback tests (`tests/test_llm_retry.py`) added afterwards and passed on their own, full suite not re-run since (S3 test needs an endpoint; passes vs emulator via `scripts/s3_selfcheck.sh`) |
-| Frontend Vitest | 11 passed (3 added for the invitation-link parser) |
-| Playwright e2e | 5 passed |
-| Evaluation harness | 13 / 13 passed (run with real Gemini configured, including E09) |
+| Backend pytest | **106 passed, 1 skipped**, full suite run 2026-12-19 locally (S3 test needs an endpoint; passed vs an emulator via `scripts/s3_selfcheck.sh` earlier) |
+| Frontend Vitest | 11 passed (2026-12-18; 3 added for the invitation-link parser) |
+| Playwright e2e | 5 passed on 2026-12-17; not re-run since, never run against production |
+| Evaluation harness | 13 / 13 passed on 2026-12-17 (real Gemini configured, including E09); not re-run in the final audit |
+| **Production** scripted API run (public URL, 2026-12-19) | 61 checks: isolation matrix, invitations, dedup, corrupt file, cache stale-prevention, chat isolation, scenario evidence searches, one real Gemini answer. 60 passed first time; the one miss was a test-script omission that passed when retried. Test data removed afterwards |
+| **Production** `scripts.remote_smoke` | passed on 2026-12-18 (first deploy and after the final redeploy) |
 | Frontend production build / Docker image | succeeded |
 | `docker compose config` (default and `full` profile) | valid |

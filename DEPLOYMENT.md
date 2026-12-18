@@ -1,10 +1,31 @@
-# Deployment Guide (Render)
+# Deployment Guide
 
-**Status: not deployed.** No Render account or credentials were available while building this, so nothing below has been executed
-on Render. Everything *except* the Render-specific parts has been verified locally (Docker builds, Compose, migrations, S3 backend
-against an S3 emulator, production boot guard). Do not treat any URL as live until you have deployed and verified it yourself.
+**Status: deployed on Amazon EC2 at http://13.210.190.46 (plain HTTP, no HTTPS).** The Render blueprint in this file was never run;
+it is kept as an alternative. The EC2 steps are in the last section.
 
-## Components
+## What is deployed (verified 2026-12-18/19)
+| Part | Where | Notes |
+|---|---|---|
+| Host | Amazon EC2, Ubuntu 24.04, c7i-flex.large (2 vCPU, 4 GiB RAM), 30 GiB gp3, 2 GiB swap, Elastic IP, region ap-southeast-2 (Sydney) | one host, no autoscaling or high availability |
+| Containers | `docker-compose.ec2.yml`: `web` (nginx: React build + proxy of `/api/`), `api` (FastAPI), `worker` (Celery + beat sweeper, concurrency 2), `redis` | all `restart: unless-stopped`; the Docker service is enabled at boot |
+| Database | **Supabase PostgreSQL** with pgvector (session pooler, SSL required), eu-central-1 | remote from the host, so every query pays network latency (search MISS about 1.5 s, HIT about 0.25 s in the audit) |
+| Files | **Supabase Storage**, private bucket, S3 protocol (`STORAGE_BACKEND=s3`) | no files on the EC2 disk |
+| LLM | **Gemini** (`gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`, retries inside a 60 s budget) | key stays in the server `.env` |
+| Config | `ENV=production`, fault injection off, CORS limited to the site's origin, JWT secret of at least 32 characters | checked in the running container |
+
+**Disclosed limitations of this deployment**
+- **HTTP only.** There is no domain and no TLS certificate, so browsers show "Not secure". HTTPS needs a domain name plus a TLS terminator.
+- **Open registration:** anyone with the URL can create a firm. There is no rate limiting.
+- **SSH** is restricted to the operator's current IP in the security group, so the rule must be updated when that IP changes.
+- **Restart behaviour was not tested.** Restart policies are configured, but the instance and containers were not rebooted to prove recovery.
+- The OpenAPI page (`/docs`) is not exposed through the public nginx; the contract is in `LLD/api-contracts.md`.
+- Not load-tested, and not tested from several networks.
+
+## Alternative: Render Blueprint (never run)
+Nothing in this part has been executed on Render. The parts that do not depend on Render (Docker builds, Compose, migrations, the S3
+backend against Supabase Storage and an emulator, the production boot guard) were verified separately.
+
+### Components
 | Component | Render resource | Notes |
 |---|---|---|
 | Frontend | Static Site (`frontend/`, `npm ci && npm run build`, publish `dist`) | set `VITE_API_URL` to the API's public URL **before** building; add rewrite `/* → /index.html` |
@@ -16,7 +37,7 @@ against an S3 emulator, production boot guard). Do not treat any URL as live unt
 
 `render.yaml` encodes this as a Blueprint (New → Blueprint → select the repo). Review the plans first.
 
-## Steps
+### Steps (Render)
 1. Push the repository to GitHub (you do this; the build tooling never ran `git push`).
 2. Create the private Supabase Storage bucket and S3 access keys (Supabase dashboard). Keep the bucket private: files are served only through the authorised API.
 3. Render → New → Blueprint → select the repo. Fill the `sync: false` variables:
@@ -60,7 +81,7 @@ docker compose -p pdsupabase -f docker-compose.yml -f docker-compose.supabase.ym
 (export the variables from `.env` into your shell first; never paste them on the command line.)
 
 
-## Alternative: single Amazon EC2 host (what the author actually deployed)
+## Amazon EC2 deployment steps (what the author actually deployed)
 
 Verified deployment: Ubuntu 24.04, c7i-flex.large (2 vCPU, 4 GiB), 30 GiB gp3, 2 GiB swap, Elastic IP. Security group: 80/443 open, 22 limited to the operator's IP.
 

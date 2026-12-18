@@ -23,7 +23,7 @@ extraction or indexing failed.
 | Duplicate/redelivered message | job claim uses `SELECT … FOR UPDATE SKIP LOCKED` and state check | no-op (`test_duplicate_delivery_of_same_message_is_a_noop`) |
 | Lost message / Redis flushed / enqueue error | QUEUED rows older than 3 min | sweeper re-dispatches (`test_lost_queue_message_is_recovered_by_sweeper`) |
 | Firm over its OCR slot limit | slot acquisition fails | deferred with countdown, not failed |
-| LLM unavailable/slow/invalid | exception/timeout/validation | `llm_status` = unavailable/invalid_output, evidence returned |
+| LLM unavailable/slow/invalid | exception/timeout/validation, after bounded retries and a fallback model (60 s budget) | `llm_status` = unavailable/invalid_output, evidence returned |
 | Redis cache error | `RedisError` | cache bypassed (fail open) |
 | App restart | state is in Postgres | in-flight leases expire and are recovered |
 

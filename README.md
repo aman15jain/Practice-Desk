@@ -3,8 +3,11 @@
 A multi-tenant document workspace for accounting firms: upload client documents, get asynchronous extraction/OCR with
 per-value provenance, search them with hybrid retrieval, and ask questions that are answered **only from cited evidence**.
 
-> Status: all code runs and is tested locally with Docker Compose. **It has not been deployed** (no hosting credentials were
-> available), and **real Gemini generation has not been exercised** (no API key was available). See *Known limitations*.
+> **Live demo:** http://13.210.190.46 (plain **HTTP**, no HTTPS). Deployed on one Amazon EC2 instance running Docker Compose
+> (nginx + React build, FastAPI, Celery worker with beat, Redis), with **Supabase PostgreSQL (pgvector)**, **Supabase Storage**
+> (S3 API) and **Gemini** for answer text. Registration is open: create your own firm, or use the temporary demo login from the
+> submission form. Test results are split into *local* and *production* in section 17, and what has **not** been verified is listed
+> in *Known limitations* (section 21).
 
 ## 1. Project overview
 Built for the UBI SDE "Practice Desk" take-home (`UBI_SDE_Practice_Desk_Assignment.pdf`, fixtures in `fixtures/`).
@@ -103,29 +106,61 @@ cd frontend && npx playwright install chromium && npx playwright test   # e2e; n
 docker compose exec api python -m scripts.run_evaluation     # 13 repeatable live checks -> evaluation/evaluation-results.md
 docker compose exec api sh scripts/s3_selfcheck.sh           # S3 storage backend vs a local S3 emulator (installs moto in the container)
 ```
-Last recorded results (this repository, local Docker stack): backend **100 passed, 1 skipped** (the skipped one is the S3 test, which
-needs an endpoint; it passes against the emulator via `s3_selfcheck.sh`), frontend **8 passed**, e2e **5 passed**, evaluation **13/13**.
 Only the Celery broker transport and the Gemini call are replaced in tests (clearly named `sent`/`FakeLLM`).
 
+**Local results (Docker Compose stack on the author's machine)**
+- Backend `pytest`: **106 passed, 1 skipped**, run on 2026-12-19 against a local Postgres/pgvector + Redis with the Gemini key blank.
+  The skipped test is the S3 test, which needs an endpoint (it passed against an emulator via `s3_selfcheck.sh` earlier).
+- Frontend: `tsc` clean and Vitest **11 passed**, run on 2026-12-18 (during the final audit).
+- Earlier local runs, **not repeated** since: Playwright e2e **5 passed** and the evaluation harness **13/13** (2026-12-17, real
+  Gemini configured; see `evaluation/evaluation-results.md`).
+
+**Production results (public URL http://13.210.190.46, 2026-12-18/19)**
+- `scripts.remote_smoke` (register, upload, worker to READY, search, cache MISS then HIT, cited chat answer) passed; it deletes only
+  its own rows.
+- A scripted run of 61 API checks through the public URL (isolation matrix, invitations, client user, dedup, corrupt file, cache
+  stale-prevention, chat isolation, the Juniper/Meridian/Cedar evidence searches, one real Gemini answer) passed. One check was a
+  test-script omission and passed when retried correctly. All test data was removed afterwards.
+- Not run: Playwright e2e against production, a fresh-clone setup, a 50-PDF workspace, a restart or crash test on the EC2 host.
+
 ## 18. API documentation
-OpenAPI at `/docs`; written contract in `LLD/api-contracts.md`.
+Written contract: `LLD/api-contracts.md`. FastAPI's generated OpenAPI UI is at `/docs` on the API container (port 8000 locally). In the
+EC2 deployment nginx proxies only `/api/`, so that page is **not** exposed on the public URL.
 
 ## 19. Demo credentials and seeded accounts
 `python -m scripts.seed` creates **local demo** users (`<key>@demo.example.com`, password `SEED_DEMO_PASSWORD`, default `DemoPass#2026`):
 `owner.a` (Aster & Co owner: Juniper Transit + Meridian Venue Works), `alice` (accountant, Juniper only), `bob` (accountant, Meridian only),
 `owner.b` (Birch Partners owner: Cedar Fulfilment), `carol` (accountant, Birch), `dave` (client user, Cedar only), `eve` (solo firm).
 Never seed demo users on a public deployment without changing `SEED_DEMO_PASSWORD`.
+The **live deployment has no seeded accounts**: register a new firm on the Register page (open registration), or use the temporary
+demo login given in the submission form. The fixture files are not in this repository; upload them from the assignment ZIP.
 
 ## 20. Deployment instructions
-`DEPLOYMENT.md` and `render.yaml`. Summary: Render Postgres (pgvector) + Key Value (Redis) + API web service + worker + static site, with
-S3-compatible object storage (Render disks are ephemeral). The author's verified deployment is a single Amazon EC2 host (`docker-compose.ec2.yml`, live at http://13.210.190.46, HTTP only; see
-`DEPLOYMENT.md`). The Render blueprint was never run; the free tier's 512 MB RAM is too small for the worker (torch + OCR), so paid
-instances are assumed in `render.yaml`.
+See `DEPLOYMENT.md`. **What is deployed:** one Amazon EC2 instance (Ubuntu 24.04, c7i-flex.large: 2 vCPU, 4 GiB RAM, plus a 2 GiB swap
+file) running `docker-compose.ec2.yml`: an nginx container serving the React build and proxying `/api/`, the FastAPI container, a Celery
+worker with the beat sweeper, and Redis. State is in **Supabase PostgreSQL** (pgvector, session pooler, SSL) and original files are
+in a private **Supabase Storage** bucket (S3 API); answers come from **Gemini** (`gemini-3.5-flash-lite` with a fallback model).
+The site is served over **plain HTTP** (no domain or TLS), registration is open, and it is a single host with no autoscaling.
+`render.yaml` is an alternative Render blueprint that was **never run**; the free tier's 512 MB RAM is too small for the worker
+(torch + OCR), so paid instances are assumed in it.
 
 ## 21. Known limitations
-no handwriting recognition (flagged, not transcribed) · OCR can misread identifiers (flagged for review) ·
-no Postgres RLS, rate limiting, token revocation, MFA or password reset · no reranker · rules tuned on the supplied fixture families ·
-HTTP only on EC2 (no TLS) · BM25 computed in-process (fine to ~10⁴ chunks/workspace). Details: `evaluation/implementation-notes.md`.
+Product limits:
+- Handwritten annotations are detected and flagged for review but **not fully transcribed**.
+- OCR can misread identifiers (flagged for review, never repaired).
+- No Postgres RLS, rate limiting, token revocation, MFA or password reset; no reranker; rules were tuned on the supplied fixture families.
+- BM25 is computed in-process (fine to about 10⁴ chunks per workspace).
+- **HTTPS is not configured** (plain HTTP on the EC2 demo); registration is open; one host, no high availability.
+
+Not verified (stated so you can reproduce or discount them):
+- The 50-PDF-per-workspace cap is enforced but was only tested with the limit lowered; a full 50-PDF workspace was not loaded.
+- The final Cedar claim-deadline answer, including how the model explains the conflict between the general and the special clause,
+  was not run in the live UI. Evidence retrieval for it was checked on production.
+- Production runs of the three Gemini scenario questions were not all performed; one real Gemini answer was checked on production.
+- Production restart or crash behaviour was not tested (containers are configured `restart: unless-stopped`).
+- A fresh-clone local setup and Playwright e2e were not run in the final audit.
+
+Details: `evaluation/implementation-notes.md`.
 
 ## 22. Security considerations
 See `HLD/security-and-tenancy.md`: 404/403 policy, composite FKs, central authorization, magic-byte validation, hashed invitation

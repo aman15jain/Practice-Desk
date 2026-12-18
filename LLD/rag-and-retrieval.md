@@ -35,7 +35,7 @@ indexing), optionally to one `document_id`. Authorization (`client_access`) runs
 
 ## Quality evidence
 Evaluation E06 (clause 13.2 first, general clause present), E08 (abstention), E13 (register), `test_scenario_isolation.py`
-(role separation, per-workspace steel evidence), `test_retrieval_cache_chat.py`. **Real Gemini output has not been evaluated** (no key).
+(role separation, per-workspace steel evidence), `test_retrieval_cache_chat.py`. Real Gemini output: E09 passed with a real key locally (2026-12-17) and cited answers were produced on production. The three assignment scenario questions were not all run end to end through Gemini on production, and the Cedar claim-deadline conflict explanation was not run in the live UI.
 
 ## Not implemented
 Cross-encoder reranking, query rewriting/multi-hop retrieval, answer-level caching, relevance benchmark on a large corpus.

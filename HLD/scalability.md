@@ -12,11 +12,27 @@ marked *measured* come from the local Docker stack on a developer laptop (CPU on
 | Queries | interactive, a few per minute per active user; heavily repeated within a session | cache + per-workspace candidate sets |
 | Scanned share | 20–40 % of pages | OCR (CPU, seconds per page) dominates processing cost |
 
-## Where the time goes (measured, local CPU)
+## Where the time goes (measured on a developer laptop, local CPU)
 - Native-text invoice: well under a second of extraction. Scanned 2-page invoice: several seconds (300 dpi render, OpenCV
   preprocessing, Tesseract). A 24-page native agreement indexes in a few seconds, dominated by embedding.
 - Retrieval (cache MISS): ~20–30 ms for a workspace of this size (pgvector HNSW + in-process BM25 over the workspace's
   chunks); cache HIT ≈ 1 ms (evaluation E07).
+
+## Capacity of the deployed prototype (configured limits and single observations, not benchmarks)
+| Resource | Value | Basis |
+|---|---|---|
+| Per-workspace limits | 50 PDFs + 50 images, 60 pages per document, 25 MB per file, 20 files per request | configuration; the 50-PDF cap was only tested with a lowered limit |
+| Processing | one Celery worker container, concurrency 2 (so at most 2 jobs run at once on the host), beat sweeper in the same process | `docker-compose.ec2.yml` |
+| OCR bound | 2 concurrent OCR slots per firm; a job without a slot is deferred up to 120 times | `OCR_SLOTS_PER_FIRM`, `OCR_MAX_DEFER` |
+| API | one uvicorn process | `backend/Dockerfile` |
+| DB connections | pool 5 + 3 overflow per process on EC2 (code default 5 + 5) | compose / config |
+| Redis | 256 MB, `volatile-lru`, cache TTL 900 s | compose / config |
+| LLM per question | 45 s per call, 2 attempts per model, one fallback model, 60 s total | config |
+| Host | 2 vCPU, 4 GiB RAM + 2 GiB swap, 30 GiB disk. After the final audit run: about 2.0 GiB RAM used, swap unused, disk 35 % used | observed once on 2026-12-19 |
+| Observed latency on EC2 | search about 1.5–1.7 s on a cache MISS and about 0.25 s on a HIT; the 3 Juniper PDFs (one of them the scanned timber invoice) reached READY in about 39 s | observed in the audit; the database is remote (Sydney host, Frankfurt database) |
+
+No load test has been run, so how many firms, uploads per day or concurrent users this host sustains is **not known**. The thresholds in
+*Signals to scale on* are rules of thumb. Growth path: more worker containers per queue first, then a larger or separate DB tier.
 
 ## Horizontal scaling model
 - **API**: stateless (JWT, no server sessions) → scale replicas behind a load balancer.
@@ -39,7 +55,7 @@ workers when queue depth stays above 2× concurrency.
 
 **Query signals (API/DB):** p95 of `retrieval_ms` on MISS (returned on every response), cache hit ratio
 (`pd:cache:hits` / `pd:cache:misses` counters in Redis), p95 end-to-end `/api/chat/ask` latency split into retrieval vs LLM,
-DB connection saturation (pool is 10 + 10 overflow per API process). Scale API replicas on CPU/latency; add a read replica
+DB connection saturation (each process defaults to a pool of 5 plus 5 overflow connections, set by `DB_POOL_SIZE` / `DB_MAX_OVERFLOW`; the EC2 compose file uses 5 + 3 and `render.yaml` uses 3 + 2). Scale API replicas on CPU/latency; add a read replica
 when MISS latency rises with corpus size.
 
 ## OCR fairness (noisy-neighbour control)
@@ -53,7 +69,7 @@ Not implemented: weighted/priority scheduling between firms, per-plan quotas.
 ## Slow or failing dependencies
 | Dependency | Behaviour |
 |---|---|
-| Gemini slow/down/quota | request timeout (`LLM_TIMEOUT_SECONDS`=45) → response with `llm_status="unavailable"` **plus the retrieved evidence**; nothing is fabricated; retrieval and cache are unaffected |
+| Gemini slow/down/quota | each call times out after `LLM_TIMEOUT_SECONDS` (45); transient errors (429/5xx) are retried up to `LLM_ATTEMPTS_PER_MODEL` (2) times, then a fallback model (`GEMINI_FALLBACK_MODEL`) is tried, all inside one `LLM_TOTAL_BUDGET_SECONDS` (60) budget; if every attempt fails → response with `llm_status="unavailable"` **plus the retrieved evidence**; nothing is fabricated; retrieval and cache are unaffected |
 | Gemini returns invalid/uncited output | withheld (`invalid_output`); evidence still shown |
 | Redis down | cache fails open (every query computes fresh); uploads still persist in Postgres and are re-dispatched by the sweeper when Redis returns; OCR slot acquisition errors defer the job |
 | Broker enqueue fails at upload | upload still returns 202; document stays QUEUED; sweeper re-sends after 3 minutes |
