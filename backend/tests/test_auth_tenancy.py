@@ -241,8 +241,11 @@ def test_production_refuses_unsafe_defaults():
     _check_production_settings(Settings(env="production", jwt_secret="x" * 40, storage_backend="s3", enable_fault_injection=False))
 
 
-def test_database_url_from_hosting_providers_is_normalised_to_psycopg3():
+def test_database_url_normalisation_and_ssl_defaults():
     from app.core.config import Settings
-    assert Settings(database_url="postgres://u:p@h:5432/d").database_url == "postgresql+psycopg://u:p@h:5432/d"
-    assert Settings(database_url="postgresql://u:p@h/d").database_url == "postgresql+psycopg://u:p@h/d"
-    assert Settings(database_url="postgresql+psycopg://u:p@h/d").database_url == "postgresql+psycopg://u:p@h/d"
+    assert Settings(database_url="postgres://u:p@h.example.com:5432/d").database_url == "postgresql+psycopg://u:p@h.example.com:5432/d?sslmode=require"
+    assert Settings(database_url="postgresql://u:p@h.example.com/d?sslmode=verify-full").database_url == "postgresql+psycopg://u:p@h.example.com/d?sslmode=verify-full"
+    local = "postgresql+psycopg://u:p@db:5432/d"
+    assert Settings(database_url=local).database_url == local                      # local compose DB stays plain
+    assert not Settings(database_url=local).uses_transaction_pooler
+    assert Settings(database_url="postgresql://u:p@pool.example.com:6543/postgres").uses_transaction_pooler

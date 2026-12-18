@@ -1,9 +1,9 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
-from app.core.config import get_settings
+from app.db.session import make_engine
 from app.models import Base
 
 config = context.config
@@ -13,7 +13,7 @@ target_metadata = Base.metadata
 
 
 def run_migrations_online() -> None:
-    engine = create_engine(get_settings().database_url)
+    engine = make_engine(pooled=False)  # migrations: single short-lived connection; use the session/direct port, not 6543
     with engine.connect() as connection:
         connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         connection.commit()

@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     cors_origins: str = "http://localhost:5173"
 
+    # database pool (per process). Keep small: Supabase/Render pooled connections are limited.
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_recycle_seconds: int = 1800
+    db_pool_timeout_seconds: int = 30
+
     # auth
     jwt_secret: str = "change-me-in-env"
     jwt_algorithm: str = "HS256"
@@ -55,7 +61,7 @@ class Settings(BaseSettings):
 
     # llm
     gemini_api_key: str | None = Field(default=None)
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     llm_timeout_seconds: int = 45
 
     seed_demo_password: str = "DemoPass#2026"
@@ -63,11 +69,22 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _driver(cls, v: str) -> str:
-        """Hosts (Render, Heroku) hand out postgres:// or postgresql:// URLs; we use the psycopg 3 driver."""
+        """Hosts (Render, Supabase, Heroku) hand out postgres:// or postgresql:// URLs; we use the psycopg 3 driver.
+        Remote databases (anything that is not the local compose service / localhost) get sslmode=require unless the
+        URL already chooses one, so credentials and data are never sent in clear text."""
         for prefix in ("postgres://", "postgresql://"):
             if v.startswith(prefix):
-                return "postgresql+psycopg://" + v[len(prefix):]
+                v = "postgresql+psycopg://" + v[len(prefix):]
+        if v.startswith("postgresql+psycopg://") and "sslmode=" not in v:
+            host = v.split("@")[-1].split("/")[0].split(":")[0].split("?")[0]
+            if host not in ("db", "localhost", "127.0.0.1", "postgres", "host.docker.internal"):
+                v += ("&" if "?" in v else "?") + "sslmode=require"
         return v
+
+    @property
+    def uses_transaction_pooler(self) -> bool:
+        """Supabase/pgbouncer transaction pooling (port 6543) cannot keep server-side prepared statements."""
+        return ":6543/" in self.database_url
 
     @property
     def cors_origin_list(self) -> list[str]:

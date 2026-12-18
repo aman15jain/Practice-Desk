@@ -56,12 +56,16 @@ class LocalStorage:
 class S3Storage:
     def __init__(self):
         import boto3
+        from botocore.config import Config
 
         s = get_settings()
         self.bucket = s.s3_bucket
+        # Path-style + SigV4 works for AWS S3, Supabase Storage, Cloudflare R2, MinIO and moto alike.
+        cfg = Config(signature_version="s3v4", s3={"addressing_style": "path"}, retries={"max_attempts": 3, "mode": "standard"},
+                     connect_timeout=10, read_timeout=60)
         self.client = boto3.client(
             "s3", endpoint_url=s.s3_endpoint_url, aws_access_key_id=s.s3_access_key,
-            aws_secret_access_key=s.s3_secret_key, region_name=s.s3_region,
+            aws_secret_access_key=s.s3_secret_key, region_name=s.s3_region, config=cfg,
         )
 
     def put(self, key: str, data: bytes) -> None:

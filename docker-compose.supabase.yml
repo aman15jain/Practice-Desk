@@ -1,0 +1,28 @@
+# Runs the api + worker against the REMOTE database AND object storage in .env (DATABASE_URL, S3_*; e.g. Supabase) with their own throwaway Redis,
+# beside (not instead of) the local stack. Usage:
+#   docker compose -p pdsupabase -f docker-compose.yml -f docker-compose.supabase.yml up -d redis api worker
+# API on http://localhost:8001. Stop with: docker compose -p pdsupabase -f docker-compose.yml -f docker-compose.supabase.yml down
+services:
+  redis:
+    ports: !override []
+  api:
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      STORAGE_BACKEND: ${REMOTE_STORAGE_BACKEND:-s3}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_REGION: ${S3_REGION:-auto}
+    depends_on: !override
+      redis: {condition: service_healthy}
+    ports: !override ["8001:8000"]
+  worker:
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      STORAGE_BACKEND: ${REMOTE_STORAGE_BACKEND:-s3}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_REGION: ${S3_REGION:-auto}

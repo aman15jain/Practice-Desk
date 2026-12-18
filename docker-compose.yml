@@ -7,7 +7,7 @@ x-backend-env: &backend-env
   STORAGE_DIR: /data/storage
   JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-use-a-long-random-string}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
   CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
   ENABLE_FAULT_INJECTION: ${ENABLE_FAULT_INJECTION:-true}
 

@@ -131,7 +131,7 @@ See `HLD/security-and-tenancy.md`: 404/403 policy, composite FKs, central author
 tokens, no secrets in the repo, CORS allow-list, production boot guard, evidence-only LLM prompting with validated citations.
 
 ## 23. AI APIs and external tools used
-- **Gemini** (`gemini-2.5-flash`, configurable) via `google-genai`: final answer generation only. Receives retrieved evidence passages
+- **Gemini** (`gemini-3.5-flash-lite`, configurable) via `google-genai`: final answer generation only. Receives retrieved evidence passages
   of the asked workspace; no tools. Requires your own key.
 - **Sentence-Transformers** `all-MiniLM-L6-v2`: local embeddings (no data leaves the machine).
 - **Tesseract OCR**, **OpenCV**, **PyMuPDF**: local extraction.

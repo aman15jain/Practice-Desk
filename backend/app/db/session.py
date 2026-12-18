@@ -9,10 +9,25 @@ _engine = None
 _SessionLocal = None
 
 
+def make_engine(*, pooled: bool = True):
+    """One place that decides pool size, recycling and pooler compatibility (used by the app, workers and Alembic)."""
+    s = get_settings()
+    kwargs: dict = {"pool_pre_ping": True}
+    if pooled:
+        kwargs.update(pool_size=s.db_pool_size, max_overflow=s.db_max_overflow, pool_recycle=s.db_pool_recycle_seconds,
+                      pool_timeout=s.db_pool_timeout_seconds)
+    else:
+        from sqlalchemy.pool import NullPool
+        kwargs["poolclass"] = NullPool
+    if s.uses_transaction_pooler:
+        kwargs["connect_args"] = {"prepare_threshold": None}  # psycopg3: never PREPARE behind a transaction pooler
+    return create_engine(s.database_url, **kwargs)
+
+
 def get_engine():
     global _engine, _SessionLocal
     if _engine is None:
-        _engine = create_engine(get_settings().database_url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+        _engine = make_engine()
         _SessionLocal = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
     return _engine
 
